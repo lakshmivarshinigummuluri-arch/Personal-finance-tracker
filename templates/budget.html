@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+
+{% block title %}Budget - {{ APP_TITLE }}{% endblock %}
+
+{% block content %}
+<div class="py-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2><i class="bi bi-graph-up-arrow"></i> Budget Tracker</h2>
+            <p class="text-muted">Manage your monthly budgets by category</p>
+        </div>
+        <div>
+            <form method="GET" class="d-flex gap-2" style="display:inline;">
+                <select name="month" class="form-select" style="width: auto;" onchange="this.form.submit()">
+                    {% for m in range(1, 13) %}
+                    <option value="{{ m }}" {% if m == month %}selected{% endif %}>
+                        {{ ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m] }}
+                    </option>
+                    {% endfor %}
+                </select>
+                <select name="year" class="form-select" style="width: auto;" onchange="this.form.submit()">
+                    {% for y in range(2024, 2027) %}
+                    <option value="{{ y }}" {% if y == year %}selected{% endif %}>{{ y }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+    </div>
+
+    <!-- Set Budget Form -->
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white">
+            <h6 class="mb-0"><i class="bi bi-pencil-square"></i> Set Monthly Budgets</h6>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="/budget/set">
+                <input type="hidden" name="month" value="{{ month }}">
+                <input type="hidden" name="year" value="{{ year }}">
+                
+                <div class="row g-3">
+                    {% for category in expense_categories %}
+                    {% set budget = budgets | selectattr('category', 'equalto', category) | first %}
+                    <div class="col-md-6">
+                        <label class="form-label">{{ category }}</label>
+                        <div class="input-group">
+                            <span class="input-group-text">{{ CURRENCY_SYMBOL }}</span>
+                            <input type="number" step="0.01" class="form-control" 
+                                   name="budget_{{ category }}"
+                                   value="{{ budget.budget_amount if budget else '' }}" 
+                                   placeholder="0.00">
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                
+                <button type="submit" class="btn btn-primary mt-3">
+                    <i class="bi bi-check-circle"></i> Update Budgets
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Budget Progress Cards -->
+    <div class="row g-4">
+        {% if budgets %}
+            {% for budget in budgets %}
+            <div class="col-lg-6">
+                <div class="card h-100 {% if budget.percentage > 80 %}border-danger{% elif budget.percentage > 60 %}border-warning{% else %}border-success{% endif %}">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <div>
+                                <h6 class="card-title mb-1">{{ budget.category }}</h6>
+                                <small class="text-muted">
+                                    Spent {{ CURRENCY_SYMBOL }}{{ "%.2f"|format(budget.spent) }} of {{ CURRENCY_SYMBOL }}{{ "%.2f"|format(budget.budget_amount) }}
+                                </small>
+                            </div>
+                            <form method="POST" action="/budget/delete/{{ budget.category }}" style="display:inline;">
+                                <input type="hidden" name="month" value="{{ month }}">
+                                <input type="hidden" name="year" value="{{ year }}">
+                                <button type="submit" class="btn btn-sm btn-close" onclick="return confirm('Delete budget?');" title="Delete budget"></button>
+                            </form>
+                        </div>
+                        
+                        <div class="progress mb-2" style="height: 25px;">
+                            <div class="progress-bar {% if budget.percentage > 80 %}bg-danger{% elif budget.percentage > 60 %}bg-warning{% else %}bg-success{% endif %}" 
+                                 style="width: {{ [budget.percentage, 100]|min }}%"
+                                 role="progressbar">
+                                {{ "%.0f"|format(budget.percentage) }}%
+                            </div>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between">
+                            <small class="text-muted">Remaining</small>
+                            <span class="fw-bold {% if budget.remaining < 0 %}text-danger{% else %}text-success{% endif %}">
+                                {{ CURRENCY_SYMBOL }}{{ "%.2f"|format(budget.remaining) }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+        <div class="col-12">
+            <div class="alert alert-info">
+                <i class="bi bi-info-circle"></i> 
+                No budgets set for this month. Use the form above to set budgets for your expense categories.
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Budget Summary -->
+    {% if budgets %}
+    <div class="card mt-4">
+        <div class="card-header">
+            <h6 class="mb-0"><i class="bi bi-bar-chart"></i> Monthly Summary</h6>
+        </div>
+        <div class="card-body">
+            {% set total_budget = budgets | map(attribute='budget_amount') | sum %}
+            {% set total_spent = budgets | map(attribute='spent') | sum %}
+            
+              {% set total_remaining = total_budget - total_spent %}
+            
+            <div class="row text-center">
+                <div class="col-md-3">
+                    <h5>{{ CURRENCY_SYMBOL }}{{ "%.2f"|format(total_budget) }}</h5>
+                    <small class="text-muted">Total Budget</small>
+                </div>
+                <div class="col-md-3">
+                    <h5 class="text-danger">{{ CURRENCY_SYMBOL }}{{ "%.2f"|format(total_spent) }}</h5>
+                    <small class="text-muted">Total Spent</small>
+                </div>
+                <div class="col-md-3">
+                    <h5 class="{% if total_remaining < 0 %}text-danger{% else %}text-success{% endif %}">
+                        {{ CURRENCY_SYMBOL }}{{ "%.2f"|format(total_remaining) }}
+                    </h5>
+                    <small class="text-muted">Remaining</small>
+                </div>
+                <div class="col-md-3">
+                    
+                   
+                    <h5>{{ "%.1f"|format((total_spent / total_budget * 100) if total_budget > 0 else 0) }}%</h5>
+
+                   <!---- <h5>{{ "%.1f"|format((total_spent / total_budget * 100) if total_budget > 0 else 0) }}%</h5> -->
+
+
+                    <small class="text-muted">Used</small>
+                </div>
+            </div>
+            
+            <div class="progress mt-4" style="height: 30px;">
+
+                <div  class="progress-bar bg-success" style="width:60%"></div>
+                <div  class="progress-bar bg-warning" style="width:20%"></div>
+                <div  class="progress-bar bg-danger" style="width:20%"></div>
+
+
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Income - {{ APP_TITLE }}{% endblock %}
+
+{% block content %}
+<div class="py-4">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2><i class="bi bi-arrow-down-circle"></i> Income Management</h2>
+            <p class="text-muted">Track all your income sources</p>
+        </div>
+        <a href="/income/add" class="btn btn-success">
+            <i class="bi bi-plus-circle"></i> Add Income
+        </a>
+    </div>
+
+    {% if page == 'add' or page == 'edit' %}
+    <!-- Form Section -->
+    <div class="row justify-content-center mb-4">
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">{{ 'Add Income' if page == 'add' else 'Edit Income' }}</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        <div class="mb-3">
+                            <label for="amount" class="form-label">Amount ({{ CURRENCY_SYMBOL }})</label>
+                            <input type="number" step="0.01" class="form-control" id="amount" name="amount" 
+                                   value="{{ income.amount if income else '' }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="source" class="form-label">Source</label>
+                            <select class="form-select" id="source" name="source" required>
+                                <option value="">Select source...</option>
+                                {% for src in income_sources %}
+                                <option value="{{ src }}" {% if income and income.source == src %}selected{% endif %}>
+                                    {{ src }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="description" class="form-label">Description</label>
+                            <textarea class="form-control" id="description" name="description" rows="3">{{ income.description if income else '' }}</textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label for="income_date" class="form-label">Date</label>
+                            <input type="date" class="form-control" id="income_date" name="income_date" 
+                                   value="{{ income.income_date if income else '' }}" required>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-success">
+                                <i class="bi bi-check-circle"></i> {{ 'Add' if page == 'add' else 'Update' }}
+                            </button>
+                            <a href="/income" class="btn btn-secondary">
+                                <i class="bi bi-x-circle"></i> Cancel
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Filter Section -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h6 class="mb-0"><i class="bi bi-funnel"></i> Filter</h6>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <form method="GET" class="d-flex gap-2">
+                        <input type="date" class="form-control" name="date" placeholder="Filter by date">
+                        <button type="submit" class="btn btn-outline-primary">Search</button>
+                    </form>
+                </div>
+                <div class="col-md-8">
+                    <div class="btn-group" role="group">
+                        <a href="/income" class="btn btn-outline-secondary">All</a>
+                        {% for src in income_sources %}
+                        <a href="/income?source={{ src }}" class="btn btn-outline-secondary">{{ src }}</a>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Income Records Table -->
+    <div class="card">
+        <div class="card-header">
+            <h6 class="mb-0"><i class="bi bi-list-ul"></i> Income Records</h6>
+        </div>
+        <div class="card-body p-0">
+            {% if income_records %}
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Amount</th>
+                            <th>Source</th>
+                            <th>Description</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for inc in income_records %}
+                        <tr>
+                            <td>#{{ inc.income_id }}</td>
+                            <td class="fw-bold text-success">{{ CURRENCY_SYMBOL }}{{ "%.2f"|format(inc.amount) }}</td>
+                            <td><span class="badge bg-info">{{ inc.source }}</span></td>
+                            <td>{{ inc.description or '-' }}</td>
+                            <td>{{ inc.income_date }}</td>
+                            <td>
+                                <a href="/income/edit/{{ inc.income_id }}" class="btn btn-sm btn-warning">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form method="POST" action="/income/delete/{{ inc.income_id }}" 
+                                      style="display:inline;" onsubmit="return confirm('Are you sure?');">
+                                    <button type="submit" class="btn btn-sm btn-danger">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5 text-muted">
+                <i class="bi bi-inbox" style="font-size: 3rem; opacity: 0.5;"></i>
+                <p class="mt-3">No income records found</p>
+                <a href="/income/add" class="btn btn-success btn-sm">Add Income</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
